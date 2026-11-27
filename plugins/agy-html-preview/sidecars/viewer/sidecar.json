@@ -1,0 +1,20 @@
+{
+  "display_name": "HTML Preview",
+  "description": "Preview any workspace HTML file with instant Preview/Source/Split toggle.",
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "on-failure",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "HTML Preview",
+    "views": [
+      {
+        "id": "viewer",
+        "title": "HTML Preview",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "path": "/",
+        "file_extensions": [".html", ".htm"]
+      }
+    ]
+  }
+}

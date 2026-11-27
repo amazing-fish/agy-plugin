@@ -1,0 +1,12 @@
+{
+  "name": "agy-html-preview",
+  "displayName": "HTML Preview Switcher",
+  "description": "Universal HTML preview and source toggle sidecar for any workspace file without brain directory dependency.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "在右侧副栏预览当前工作区最新的 HTML 报告",
+    "/html-preview",
+    "分屏对比当前 HTML 的渲染效果与源码"
+  ]
+}
