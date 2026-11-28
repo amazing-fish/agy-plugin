@@ -1,8 +1,8 @@
 {
   "name": "agy-html-preview",
   "displayName": "HTML Preview Switcher",
-  "description": "Universal HTML preview and source toggle sidecar for any workspace file without brain directory dependency.",
-  "version": "1.0.0",
+  "description": "Universal HTML preview and source toggle sidecar for any workspace file across Antigravity Desktop and Web Remote Control, without brain directory dependency.",
+  "version": "1.1.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "在右侧副栏预览当前工作区最新的 HTML 报告",

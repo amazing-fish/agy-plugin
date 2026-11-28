@@ -40,6 +40,9 @@ test('AC-01: source manifests have no UTF-8 BOM, use LF, and pass strict schema 
   const result = validatePlugin(PLUGIN_SRC_ROOT);
   assert.equal(result.ok, true, `Validation errors: ${result.errors.join('; ')}`);
 
+  const pkg = JSON.parse(readFileSync(join(PLUGIN_SRC_ROOT, 'plugin.json'), 'utf8'));
+  assert.equal(pkg.version, '1.1.0');
+
   for (const rel of ['plugin.json', 'sidecars/viewer/sidecar.json', 'rules/AGENTS.md']) {
     const raw = readFileSync(join(PLUGIN_SRC_ROOT, rel));
     assert.equal(
@@ -87,6 +90,17 @@ test('AC-02: scanHtmlFiles skips ignored dirs, sorts by mtimeMs desc, and handle
     const resolvedByUri = resolveTargetFile(scan.fullRoots, pathToFileURL(newFile).href);
     assert.equal(resolvedByUri.ok, true);
     assert.equal(resolvedByUri.data.relPath, 'reports/briefing.html');
+
+    const cjkDir = join(ws, '中文 目录');
+    mkdirSync(cjkDir, { recursive: true });
+    const cjkFile = join(cjkDir, '测试 报告.html');
+    writeFileSync(cjkFile, '<h1>CJK</h1>', 'utf8');
+    const cjkScan = scanHtmlFiles([pathToFileURL(ws).href]);
+    const cjkMatch = cjkScan.files.find((f) => f.relPath === '中文 目录/测试 报告.html');
+    assert.ok(cjkMatch, 'Expected CJK + space HTML file to be discovered');
+    const resolvedCjk = resolveTargetFile(cjkScan.fullRoots, pathToFileURL(cjkFile).href);
+    assert.equal(resolvedCjk.ok, true);
+    assert.equal(resolvedCjk.data.relPath, '中文 目录/测试 报告.html');
   } finally {
     rmSync(ws, { recursive: true, force: true });
   }
@@ -166,7 +180,11 @@ test('AC-05 & HTTP API: standalone server serves routes and statHtmlFile detects
     const homeRes = await fetch(srv.url);
     assert.equal(homeRes.status, 200);
     const homeHtml = await homeRes.text();
-    assert.match(homeHtml, /<script src="\/preload\.js"><\/script>/);
+    assert.match(homeHtml, /<script src="preload\.js"><\/script>/);
+    assert.match(homeHtml, /resolveSidecarUrl/);
+    assert.match(homeHtml, /isRemoteWebClient/);
+    assert.match(homeHtml, /touch-action:\s*none/);
+    assert.match(homeHtml, /id="btn-export-html"/);
 
     const filesRes = await fetch(`${srv.url}api/files`, {
       method: 'POST',
@@ -177,6 +195,7 @@ test('AC-05 & HTTP API: standalone server serves routes and statHtmlFile detects
     const filesJson = await filesRes.json();
     assert.equal(filesJson.files.length, 1);
     assert.equal(filesJson.files[0].relPath, 'demo.html');
+    assert.equal(filesJson.hostPlatform, process.platform);
 
     const readRes = await fetch(`${srv.url}api/read`, {
       method: 'POST',

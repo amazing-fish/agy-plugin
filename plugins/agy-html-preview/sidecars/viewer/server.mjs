@@ -559,7 +559,7 @@ function createApiController(initialWorkspaceDirs = []) {
       activeRoots = scan.fullRoots;
       return {
         status: 200,
-        body: { roots: scan.roots, files: scan.files },
+        body: { roots: scan.roots, files: scan.files, hostPlatform: process.platform },
       };
     },
     handleResolve(data = {}) {

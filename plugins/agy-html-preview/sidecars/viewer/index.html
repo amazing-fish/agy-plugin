@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>HTML Preview</title>
-  <script src="/preload.js"></script>
+  <script src="preload.js"></script>
   <style>
     :root {
       color-scheme: light dark;
@@ -465,20 +465,58 @@
     }
 
     .splitter {
-      flex: 0 0 5px;
+      position: relative;
+      flex: 0 0 6px;
       background: var(--hp-border);
       cursor: col-resize;
+      touch-action: none;
       transition: background-color 120ms ease;
       z-index: 5;
+    }
+
+    .splitter::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: 2px;
+      height: 24px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--hp-fg) 28%, transparent);
+      pointer-events: none;
     }
 
     .stage[data-orientation="vertical"] .splitter {
       cursor: row-resize;
     }
 
+    .stage[data-orientation="vertical"] .splitter::after {
+      width: 24px;
+      height: 2px;
+    }
+
     .splitter:hover,
     .splitter.is-dragging {
       background: var(--hp-primary);
+    }
+
+    @media (pointer: coarse) {
+      .toolbar {
+        height: 44px;
+        min-height: 44px;
+        gap: 8px;
+      }
+      .file-trigger,
+      .tool-btn {
+        height: 34px;
+      }
+      .seg-btn {
+        height: 30px;
+        padding: 0 11px;
+      }
+      .splitter {
+        flex: 0 0 12px;
+      }
     }
 
     .preview-frame {
@@ -835,6 +873,7 @@
           <div class="source-header-actions">
             <button id="btn-find" type="button" class="mini-btn" title="搜索源码 (Ctrl+F)">查找</button>
             <button id="btn-copy-source" type="button" class="mini-btn" title="复制全部源码">复制源码</button>
+            <button id="btn-export-html" type="button" class="mini-btn" title="导出或在新标签页保存 HTML">导出</button>
           </div>
         </div>
         <div id="find-bar" class="find-bar">
@@ -906,9 +945,57 @@
       const toastEl = $('toast');
 
       const queryParams = new URLSearchParams(window.location.search);
+      const urlToken = queryParams.get('token') || '';
       const initialRequestedFile =
         queryParams.get('file') || queryParams.get('path') || queryParams.get('uri') || '';
       const initialRequestedMode = normalizeMode(queryParams.get('mode'));
+      const btnOpenExternal = $('btn-open-external');
+      const btnOpenExternalLabel = btnOpenExternal.querySelector('span');
+      let pendingPreferredTarget = initialRequestedFile;
+
+      function isRemoteWebClient() {
+        if (queryParams.get('remote') === '1') return true;
+        const host = (window.location.hostname || '').toLowerCase();
+        return Boolean(
+          host &&
+            host !== '127.0.0.1' &&
+            host !== 'localhost' &&
+            host !== '::1' &&
+            host !== '[::1]'
+        );
+      }
+
+      const remoteWebMode = isRemoteWebClient();
+
+      function resolveSidecarUrl(relPath) {
+        const clean = String(relPath || '').replace(/^\/+/, '');
+        return new URL(clean, document.baseURI).toString();
+      }
+
+      function buildRawAssetUrl(fileItem) {
+        const encodedRel = fileItem.relPath
+          .split('/')
+          .map((seg) => encodeURIComponent(seg))
+          .join('/');
+        const url = new URL(
+          resolveSidecarUrl(`api/raw/${fileItem.rootId}/${encodedRel}`)
+        );
+        url.searchParams.set('v', String(state.mtimeMs || Date.now()));
+        if (urlToken) {
+          url.searchParams.set('token', urlToken);
+        }
+        return url.toString();
+      }
+
+      function isDownloadSandboxed() {
+        try {
+          const fe = window.frameElement;
+          if (!fe) return window.parent !== window;
+          return fe.hasAttribute('sandbox') && !fe.sandbox?.contains('allow-downloads');
+        } catch {
+          return true;
+        }
+      }
 
       const state = {
         workspaceUris: [],
@@ -995,7 +1082,7 @@
 
       async function apiPost(endpoint, payload) {
         const fetcher = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
-        const res = await fetcher(endpoint, {
+        const res = await fetcher(resolveSidecarUrl(endpoint), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload || {}),
@@ -1142,11 +1229,7 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
             'allow-scripts allow-same-origin allow-forms allow-modals allow-popups'
           );
           previewFrame.removeAttribute('srcdoc');
-          const encodedRel = state.selectedFile.relPath
-            .split('/')
-            .map((seg) => encodeURIComponent(seg))
-            .join('/');
-          const rawUrl = `/api/raw/${state.selectedFile.rootId}/${encodedRel}?v=${encodeURIComponent(String(state.mtimeMs || Date.now()))}`;
+          const rawUrl = buildRawAssetUrl(state.selectedFile);
           previewFrame.onload = () => {
             try {
               const doc = previewFrame.contentDocument;
@@ -1318,7 +1401,8 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
 
       function renderSourceView() {
         const lines = state.content ? state.content.split(/\r?\n/) : [''];
-        sourceMetaEl.textContent = `${lines.length} 行 · ${formatBytes(state.sizeBytes)}`;
+        const remoteTag = remoteWebMode ? ' · 远程网页' : '';
+        sourceMetaEl.textContent = `${lines.length} 行 · ${formatBytes(state.sizeBytes)}${remoteTag}`;
         const queryLower = state.findQuery.trim().toLowerCase();
         state.findMatches = [];
 
@@ -1586,6 +1670,7 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
                 sizeBytes: 0,
               };
               await openFile(match, { preserveScroll: false });
+              pendingPreferredTarget = '';
               return;
             } catch (err) {
               setBanner(`无法定位目标文件 "${preferredTarget}": ${err.message}`, { isError: true });
@@ -1753,10 +1838,40 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
         );
       });
 
-      $('btn-open-external').addEventListener('click', async () => {
+      function openCurrentHtmlInBrowserTab({ forExport = false } = {}) {
+        if (!state.selectedFile) return false;
+        if (state.localAssetsMode && !forExport) {
+          const targetUrl = buildRawAssetUrl(state.selectedFile);
+          const win = window.open(targetUrl, '_blank');
+          if (!win) {
+            showToast('浏览器拦截了新标签页，请允许弹窗');
+            return false;
+          }
+          try { win.opener = null; } catch {}
+          showToast('已在新标签页打开');
+          return true;
+        }
+        const blob = new Blob([state.content || ''], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, '_blank');
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        if (win) {
+          try { win.opener = null; } catch {}
+          showToast(forExport ? '已在新标签页打开，可用 Ctrl+S 保存' : '已在新标签页打开');
+          return true;
+        }
+        showToast('浏览器拦截了新标签页，请允许弹窗');
+        return false;
+      }
+
+      btnOpenExternal.addEventListener('click', async () => {
         if (!state.selectedFile) return;
+        if (remoteWebMode) {
+          openCurrentHtmlInBrowserTab({ forExport: false });
+          return;
+        }
         try {
-          await apiPost('/api/open-external', {
+          await apiPost('api/open-external', {
             workspaceUris: state.workspaceUris,
             rootId: state.selectedFile.rootId,
             relPath: state.selectedFile.relPath,
@@ -1765,6 +1880,25 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
         } catch (err) {
           showToast(`打开失败: ${err.message}`);
         }
+      });
+
+      $('btn-export-html').addEventListener('click', () => {
+        if (!state.selectedFile) return;
+        if (isDownloadSandboxed()) {
+          openCurrentHtmlInBrowserTab({ forExport: true });
+          return;
+        }
+        const filename = state.selectedFile.relPath.split('/').pop() || 'preview.html';
+        const blob = new Blob([state.content || ''], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+        showToast(`已导出 ${filename}`);
       });
 
       $('btn-copy-source').addEventListener('click', async () => {
@@ -1916,6 +2050,15 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
       };
       splitterEl.addEventListener('pointerup', stopSplitDrag);
       splitterEl.addEventListener('pointercancel', stopSplitDrag);
+      splitterEl.addEventListener('keydown', (e) => {
+        let delta = 0;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') delta = -0.05;
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') delta = 0.05;
+        if (!delta) return;
+        e.preventDefault();
+        applySplitRatio(state.splitRatio + delta);
+        savePrefs({ splitRatio: state.splitRatio });
+      });
 
       function handleShortcutKey(key) {
         if (key === '1') {
@@ -1942,12 +2085,30 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
         }
       });
 
+      async function getInitialWorkspaceUrisWithTimeout(timeoutMs = 2500) {
+        if (!window.sidecar?.getWorkspaceUris) return [];
+        let timer;
+        try {
+          return await Promise.race([
+            window.sidecar.getWorkspaceUris(),
+            new Promise((resolve) => {
+              timer = setTimeout(() => resolve([]), timeoutMs);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
       // Bootstrap with Antigravity sidecar workspace lifecycle
       async function init() {
         detectAndApplyHostTheme();
-        const initialUris = window.sidecar?.getWorkspaceUris
-          ? await window.sidecar.getWorkspaceUris()
-          : [];
+        if (remoteWebMode) {
+          if (btnOpenExternalLabel) btnOpenExternalLabel.textContent = '新标签';
+          btnOpenExternal.title = '在当前浏览器新标签页打开预览（远程网页模式）';
+        }
+
+        const initialUris = await getInitialWorkspaceUrisWithTimeout(2500);
         state.workspaceUris = Array.isArray(initialUris) ? initialUris : [];
 
         const prefs = loadPrefs();
@@ -1959,7 +2120,7 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
         updateAssetModeUi();
         setMode(initialRequestedMode || prefs.mode || 'preview', { persist: false });
 
-        await refreshWorkspace({ preferredTarget: initialRequestedFile });
+        await refreshWorkspace({ preferredTarget: pendingPreferredTarget });
         scheduleWatchPoll();
 
         if (window.sidecar?.onWorkspaceChange) {
@@ -1970,10 +2131,10 @@ if(document.readyState==='complete'){applyRatio(R);}else{window.addEventListener
               const same =
                 nextUris.length === state.workspaceUris.length &&
                 nextUris.every((u, idx) => u === state.workspaceUris[idx]);
-              if (same) return;
+              if (same && (state.files.length > 0 || nextUris.length === 0)) return;
             }
             state.workspaceUris = Array.isArray(nextUris) ? nextUris : [];
-            refreshWorkspace();
+            refreshWorkspace({ preferredTarget: pendingPreferredTarget });
           });
         }
       }
