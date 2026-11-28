@@ -41,8 +41,10 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const RUNTIME_ENTRIES = [
   'plugin.json',
+  'mcp_config.json',
   'README.md',
   'assets',
+  'mcp',
   'sidecars',
   'rules',
   'skills',
@@ -121,7 +123,11 @@ export function installPlugin(targetDir = defaultTargetDir(), sourceRoot = SOURC
     const src = join(sourceRoot, entry);
     if (!existsSync(src)) continue;
     const dst = join(targetDir, entry);
-    cpSync(src, dst, { recursive: true, force: true });
+    cpSync(src, dst, {
+      recursive: true,
+      force: true,
+      filter: (itemPath) => !itemPath.endsWith(`${join('mcp', 'app-src')}`) && !itemPath.includes(`${join('mcp', 'app-src')}`),
+    });
     if (statSync(dst).isDirectory()) {
       for (const file of walkFiles(dst)) {
         if (TEXT_EXTENSIONS.has(extname(file).toLowerCase())) {
@@ -152,6 +158,9 @@ export function validatePlugin(targetDir = defaultTargetDir()) {
   }
 
   const pluginJsonPath = join(targetDir, 'plugin.json');
+  const mcpConfigPath = join(targetDir, 'mcp_config.json');
+  const mcpServerPath = join(targetDir, 'mcp', 'server.mjs');
+  const mcpAppPath = join(targetDir, 'mcp', 'app.html');
   const sidecarJsonPath = join(targetDir, 'sidecars', 'viewer', 'sidecar.json');
   const serverPath = join(targetDir, 'sidecars', 'viewer', 'server.mjs');
   const indexPath = join(targetDir, 'sidecars', 'viewer', 'index.html');
@@ -159,13 +168,24 @@ export function validatePlugin(targetDir = defaultTargetDir()) {
   const rulesPath = join(targetDir, 'rules', 'AGENTS.md');
   const skillPath = join(targetDir, 'skills', 'html-preview', 'SKILL.md');
 
-  for (const required of [pluginJsonPath, sidecarJsonPath, serverPath, indexPath, logoPath, rulesPath, skillPath]) {
+  for (const required of [
+    pluginJsonPath,
+    mcpConfigPath,
+    mcpServerPath,
+    mcpAppPath,
+    sidecarJsonPath,
+    serverPath,
+    indexPath,
+    logoPath,
+    rulesPath,
+    skillPath,
+  ]) {
     if (!existsSync(required)) {
       errors.push(`Missing required file: ${required}`);
     }
   }
 
-  for (const jsonPath of [pluginJsonPath, sidecarJsonPath]) {
+  for (const jsonPath of [pluginJsonPath, sidecarJsonPath, mcpConfigPath]) {
     if (!existsSync(jsonPath)) continue;
     const raw = readFileSync(jsonPath);
     if (hasUtf8Bom(raw)) {
@@ -183,6 +203,11 @@ export function validatePlugin(targetDir = defaultTargetDir()) {
           }
         }
         checks.push('plugin.json valid and strict');
+      } else if (jsonPath === mcpConfigPath) {
+        if (!parsed.mcpServers || typeof parsed.mcpServers !== 'object') {
+          errors.push('mcp_config.json must declare mcpServers');
+        }
+        checks.push('mcp_config.json valid');
       } else {
         if (parsed.has_web_ui !== true) {
           errors.push('sidecar.json must set has_web_ui: true');
@@ -198,6 +223,17 @@ export function validatePlugin(targetDir = defaultTargetDir()) {
     } catch (err) {
       errors.push(`Invalid JSON in ${jsonPath}: ${err.message}`);
     }
+  }
+
+  if (existsSync(mcpAppPath)) {
+    const appBuf = readFileSync(mcpAppPath);
+    if (hasUtf8Bom(appBuf)) {
+      errors.push(`UTF-8 BOM detected in ${mcpAppPath}`);
+    }
+    if (appBuf.length === 0 || appBuf.length >= 10 * 1024 * 1024) {
+      errors.push(`mcp/app.html must be non-empty and under 10 MiB (got ${appBuf.length} bytes)`);
+    }
+    checks.push('mcp/app.html valid (< 10 MiB)');
   }
 
   if (existsSync(rulesPath)) {

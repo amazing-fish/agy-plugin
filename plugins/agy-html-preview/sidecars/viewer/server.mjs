@@ -703,6 +703,9 @@ export async function createStandaloneServer({ workspaceDirs = [], port = 0 } = 
     res.end(JSON.stringify({ error: 'Not found' }));
   });
 
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+
   await new Promise((resolveListen, rejectListen) => {
     server.once('error', rejectListen);
     server.listen(port, '127.0.0.1', () => resolveListen());
@@ -737,6 +740,8 @@ async function startSidecarMode() {
   app.api('/api/open-external', (data) => toResponse(controller.handleOpenExternal(data)), 'POST');
 
   const server = await app.run();
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
 
   // Wrap request listener so wildcard GET /api/raw/:rootId/* is handled alongside SidecarApp exact routes.
   const sdkListeners = server.listeners('request').slice();

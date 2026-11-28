@@ -41,7 +41,7 @@ test('AC-01: source manifests have no UTF-8 BOM, use LF, and pass strict schema 
   assert.equal(result.ok, true, `Validation errors: ${result.errors.join('; ')}`);
 
   const pkg = JSON.parse(readFileSync(join(PLUGIN_SRC_ROOT, 'plugin.json'), 'utf8'));
-  assert.equal(pkg.version, '1.1.0');
+  assert.equal(pkg.version, '1.2.0');
 
   for (const rel of ['plugin.json', 'sidecars/viewer/sidecar.json', 'rules/AGENTS.md']) {
     const raw = readFileSync(join(PLUGIN_SRC_ROOT, rel));

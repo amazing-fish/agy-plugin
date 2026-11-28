@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>HTML Preview</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --hp-bg: var(--color-background-primary, #f6f7f9);
+      --hp-surface: var(--color-background-secondary, #ffffff);
+      --hp-toolbar: var(--color-background-tertiary, #eef0f3);
+      --hp-fg: var(--color-text-primary, #1a1d21);
+      --hp-fg-muted: var(--color-text-secondary, #5a6370);
+      --hp-border: var(--color-border-primary, rgba(15, 23, 42, 0.14));
+      --hp-primary: var(--color-ring-primary, #0969da);
+      --hp-primary-fg: var(--color-text-inverse, #ffffff);
+      --hp-error: var(--color-text-danger, #cf222e);
+      --hp-hover: color-mix(in srgb, var(--hp-fg) 6%, transparent);
+      --hp-ring: color-mix(in srgb, var(--hp-primary) 70%, transparent);
+      --hp-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif);
+      --hp-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Cascadia Code", monospace;
+
+      --syn-tag-light: #0550ae;
+      --syn-tag-dark: #7ee787;
+      --syn-attr-light: #116329;
+      --syn-attr-dark: #79c0ff;
+      --syn-val-light: #0a3069;
+      --syn-val-dark: #a5d6ff;
+      --syn-comment-light: #6e7781;
+      --syn-comment-dark: #8b949e;
+      --syn-punct-light: #57606a;
+      --syn-punct-dark: #8b949e;
+      --syn-match-bg: rgba(234, 179, 8, 0.35);
+      --syn-match-active-bg: rgba(249, 115, 22, 0.55);
+
+      --syn-tag: var(--syn-tag-light);
+      --syn-attr: var(--syn-attr-light);
+      --syn-val: var(--syn-val-light);
+      --syn-comment: var(--syn-comment-light);
+      --syn-punct: var(--syn-punct-light);
+      --scrollbar-track: transparent;
+      --scrollbar-thumb: rgba(100, 116, 139, 0.35);
+
+      @media (prefers-color-scheme: dark) {
+        --hp-bg: var(--color-background-primary, #14171c);
+        --hp-surface: var(--color-background-secondary, #1b1f26);
+        --hp-toolbar: var(--color-background-tertiary, #1f242c);
+        --hp-fg: var(--color-text-primary, #e6edf3);
+        --hp-fg-muted: var(--color-text-secondary, #8b949e);
+        --hp-border: var(--color-border-primary, rgba(240, 246, 252, 0.14));
+        --hp-primary: var(--color-ring-primary, #4493f8);
+        --syn-tag: var(--syn-tag-dark);
+        --syn-attr: var(--syn-attr-dark);
+        --syn-val: var(--syn-val-dark);
+        --syn-comment: var(--syn-comment-dark);
+        --syn-punct: var(--syn-punct-dark);
+        --scrollbar-thumb: rgba(148, 163, 184, 0.35);
+      }
+
+      @supports (color: light-dark(white, black)) {
+        --syn-tag: light-dark(var(--syn-tag-light), var(--syn-tag-dark));
+        --syn-attr: light-dark(var(--syn-attr-light), var(--syn-attr-dark));
+        --syn-val: light-dark(var(--syn-val-light), var(--syn-val-dark));
+        --syn-comment: light-dark(var(--syn-comment-light), var(--syn-comment-dark));
+        --syn-punct: light-dark(var(--syn-punct-light), var(--syn-punct-dark));
+        --scrollbar-thumb: light-dark(rgba(100, 116, 139, 0.38), rgba(148, 163, 184, 0.35));
+      }
+
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      accent-color: var(--hp-primary);
+    }
+
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+
+    @supports not (scrollbar-color: auto) {
+      .scroller { scrollbar-width: auto; }
+      .scroller::-webkit-scrollbar { width: 10px; height: 10px; }
+      .scroller::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+      .scroller::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--hp-bg);
+      color: var(--hp-fg);
+      font-family: var(--hp-font);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--hp-ring); outline-offset: 1px; }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      background: var(--hp-bg);
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 40px;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
+      background: var(--hp-toolbar);
+      border-bottom: 1px solid var(--hp-border);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+    .toolbar::-webkit-scrollbar { display: none; }
+
+    .file-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      min-width: 110px;
+      max-width: 260px;
+      padding: 0 8px;
+      border: 1px solid var(--hp-border);
+      border-radius: 6px;
+      background: var(--hp-surface);
+      font-size: 12px;
+      white-space: nowrap;
+      flex: 1 1 130px;
+      text-align: left;
+    }
+    .file-trigger:hover { background: var(--hp-hover); }
+    .file-trigger-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      font-family: var(--hp-mono);
+      font-size: 11.5px;
+    }
+    .file-trigger-caret { opacity: 0.65; flex-shrink: 0; }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--hp-fg) 7%, transparent);
+      border: 1px solid var(--hp-border);
+      flex-shrink: 0;
+    }
+    .seg-btn {
+      height: 24px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--hp-fg-muted);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--hp-fg); }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--hp-surface);
+      color: var(--hp-fg);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .toolbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--hp-fg-muted);
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    .tool-btn:hover { background: var(--hp-hover); color: var(--hp-fg); }
+    .tool-btn[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--hp-primary) 15%, transparent);
+      color: var(--hp-primary);
+      border-color: color-mix(in srgb, var(--hp-primary) 38%, transparent);
+    }
+    .tool-btn.primary-action {
+      background: var(--hp-primary);
+      color: var(--hp-primary-fg);
+      border-color: transparent;
+      font-weight: 500;
+    }
+    .tool-btn.primary-action:hover { filter: brightness(1.07); }
+    .tool-btn .hint-dot {
+      display: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .tool-btn.has-hint .hint-dot { display: inline-block; }
+
+    .icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    @media (max-width: 620px) {
+      .btn-label-hide-sm { display: none; }
+    }
+
+    .file-popover {
+      margin: 0;
+      padding: 0;
+      inset: auto;
+      top: 44px;
+      left: 8px;
+      width: min(440px, calc(100vw - 16px));
+      max-height: min(460px, calc(100vh - 60px));
+      border: 1px solid var(--hp-border);
+      border-radius: 8px;
+      background: var(--hp-surface);
+      color: var(--hp-fg);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+      overflow: hidden;
+    }
+    .file-popover:is(:popover-open, .\:popover-open) { display: flex; flex-direction: column; }
+    @supports not selector(:popover-open) {
+      .file-popover:not(.\:popover-open) { display: none; }
+    }
+
+    .popover-search-wrap {
+      padding: 8px;
+      border-bottom: 1px solid var(--hp-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ws-row {
+      display: flex;
+      gap: 6px;
+    }
+    .popover-search {
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid var(--hp-border);
+      border-radius: 6px;
+      background: var(--hp-bg);
+      font-size: 12px;
+    }
+    .popover-list {
+      overflow-y: auto;
+      padding: 4px;
+      max-height: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .file-option {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      text-align: left;
+    }
+    .file-option:hover, .file-option.is-focused { background: var(--hp-hover); }
+    .file-option.is-selected { background: color-mix(in srgb, var(--hp-primary) 14%, transparent); }
+    .file-option-path {
+      font-family: var(--hp-mono);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-option-meta { font-size: 11px; color: var(--hp-fg-muted); }
+
+    .status-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--hp-border);
+      background: color-mix(in srgb, var(--hp-primary) 10%, var(--hp-surface));
+    }
+    .status-banner.visible { display: flex; }
+    .status-banner.is-error {
+      background: color-mix(in srgb, var(--hp-error) 14%, var(--hp-surface));
+      color: var(--hp-error);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      overflow: hidden;
+    }
+    .stage[data-orientation="vertical"] { flex-direction: column; }
+
+    .pane {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex: 1 1 50%;
+    }
+    .stage[data-mode="preview"] .source-pane,
+    .stage[data-mode="preview"] .splitter { display: none; }
+    .stage[data-mode="preview"] .preview-pane { flex: 1 1 100%; }
+    .stage[data-mode="source"] .preview-pane,
+    .stage[data-mode="source"] .splitter { display: none; }
+    .stage[data-mode="source"] .source-pane { flex: 1 1 100%; }
+
+    .splitter {
+      position: relative;
+      flex: 0 0 6px;
+      background: var(--hp-border);
+      cursor: col-resize;
+      touch-action: none;
+      z-index: 5;
+    }
+    .splitter::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: 2px;
+      height: 24px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--hp-fg) 28%, transparent);
+      pointer-events: none;
+    }
+    .stage[data-orientation="vertical"] .splitter { cursor: row-resize; }
+    .stage[data-orientation="vertical"] .splitter::after { width: 24px; height: 2px; }
+    .splitter:hover, .splitter.is-dragging { background: var(--hp-primary); }
+
+    @media (pointer: coarse) {
+      .toolbar { height: 44px; min-height: 44px; gap: 8px; }
+      .file-trigger, .tool-btn { height: 34px; }
+      .seg-btn { height: 30px; padding: 0 11px; }
+      .splitter { flex: 0 0 12px; }
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+      flex: 1;
+    }
+
+    .source-pane { background: var(--hp-surface); }
+    .source-header {
+      height: 32px;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--hp-border);
+      background: var(--hp-bg);
+      font-size: 11.5px;
+      color: var(--hp-fg-muted);
+    }
+    .source-header-actions { display: inline-flex; align-items: center; gap: 6px; }
+
+    .mini-btn {
+      height: 22px;
+      padding: 0 8px;
+      border: 1px solid var(--hp-border);
+      border-radius: 5px;
+      background: var(--hp-surface);
+      color: var(--hp-fg);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .mini-btn:hover { background: var(--hp-hover); }
+
+    .find-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--hp-border);
+      background: var(--hp-toolbar);
+    }
+    .find-bar.visible { display: flex; }
+    .find-input {
+      flex: 1;
+      min-width: 100px;
+      height: 26px;
+      padding: 0 8px;
+      border: 1px solid var(--hp-border);
+      border-radius: 5px;
+      background: var(--hp-surface);
+      font-size: 12px;
+    }
+    .find-count { font-size: 11px; color: var(--hp-fg-muted); min-width: 52px; text-align: right; }
+
+    .source-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 0;
+      font-family: var(--hp-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      tab-size: 2;
+      user-select: text;
+    }
+    .code-line { display: flex; align-items: flex-start; padding: 0 12px 0 0; min-height: 18.6px; }
+    .code-line:hover { background: var(--hp-hover); }
+    .code-line.is-active-match { background: color-mix(in srgb, var(--hp-primary) 12%, transparent); }
+    .line-num {
+      flex: 0 0 52px;
+      padding: 0 12px 0 8px;
+      text-align: right;
+      color: var(--hp-fg-muted);
+      opacity: 0.7;
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .line-text { flex: 1; white-space: pre-wrap; word-break: break-word; }
+    .tok-comment { color: var(--syn-comment); font-style: italic; }
+    .tok-punct { color: var(--syn-punct); }
+    .tok-tag { color: var(--syn-tag); font-weight: 500; }
+    .tok-attr { color: var(--syn-attr); }
+    .tok-val { color: var(--syn-val); }
+    .find-hit { background: var(--syn-match-bg); border-radius: 2px; }
+    .find-hit.current { background: var(--syn-match-active-bg); }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      color: var(--hp-fg-muted);
+      background: var(--hp-bg);
+      z-index: 10;
+    }
+    .empty-state.visible { display: flex; }
+    .empty-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--hp-fg); }
+    .empty-desc { margin: 0; max-width: 380px; font-size: 12.5px; }
+    .empty-ws-form {
+      display: flex;
+      gap: 6px;
+      width: min(380px, 100%);
+    }
+
+    dialog#agent-dialog {
+      width: min(440px, calc(100vw - 24px));
+      padding: 0;
+      border: 1px solid var(--hp-border);
+      border-radius: 10px;
+      background: var(--hp-surface);
+      color: var(--hp-fg);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.3);
+    }
+    dialog#agent-dialog:modal { overscroll-behavior: contain; }
+    dialog#agent-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .dialog-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+    .dialog-title { margin: 0; font-size: 15px; font-weight: 600; }
+    .dialog-file {
+      font-family: var(--hp-mono);
+      font-size: 11.5px;
+      color: var(--hp-fg-muted);
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--hp-bg);
+      border: 1px solid var(--hp-border);
+      overflow-wrap: anywhere;
+    }
+    .dialog-textarea {
+      width: 100%;
+      min-height: 92px;
+      padding: 8px 10px;
+      border: 1px solid var(--hp-border);
+      border-radius: 6px;
+      background: var(--hp-bg);
+      resize: vertical;
+      font-size: 12.5px;
+    }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .dialog-btn {
+      height: 30px;
+      padding: 0 12px;
+      border: 1px solid var(--hp-border);
+      border-radius: 6px;
+      background: var(--hp-surface);
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .dialog-btn.primary {
+      background: var(--hp-primary);
+      color: var(--hp-primary-fg);
+      border-color: transparent;
+      font-weight: 500;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 50;
+      padding: 7px 12px;
+      border-radius: 7px;
+      background: var(--hp-fg);
+      color: var(--hp-bg);
+      font-size: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 140ms ease, transform 140ms ease;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="toolbar" role="toolbar" aria-label="HTML Preview Controls">
+      <button id="file-trigger" type="button" class="file-trigger" popovertarget="file-picker" title="选择工作区 HTML 文件">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h6.5L13 6v7.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M9.5 2.5V6H13"/></svg>
+        <span id="file-trigger-label" class="file-trigger-label">连接 MCP…</span>
+        <span class="file-trigger-caret" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="segmented" role="group" aria-label="视图模式">
+        <button id="mode-preview" type="button" class="seg-btn" data-mode="preview" aria-pressed="true" title="预览 (Ctrl+1)">预览</button>
+        <button id="mode-source" type="button" class="seg-btn" data-mode="source" aria-pressed="false" title="源码 (Ctrl+2)">源码</button>
+        <button id="mode-split" type="button" class="seg-btn" data-mode="split" aria-pressed="false" title="分屏 (Ctrl+3)">分屏</button>
+      </div>
+
+      <div class="toolbar-actions">
+        <button id="btn-refresh" type="button" class="tool-btn" title="刷新 (Ctrl+R)">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6"/><path d="M13.5 2.5v2.8h-2.8"/></svg>
+          <span class="btn-label-hide-sm">刷新</span>
+        </button>
+
+        <button id="btn-watch" type="button" class="tool-btn" aria-pressed="true" title="自动监听文件变更并刷新">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.8v3.4l2.2 1.4"/></svg>
+          <span class="btn-label-hide-sm">Watch</span>
+        </button>
+
+        <button id="btn-inline-assets" type="button" class="tool-btn" aria-pressed="false" title="切换严格单文件沙箱 / 安全内联同目录相对资源模式">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 13 4.2v3.6c0 3-2 5.3-5 6.2-3-.9-5-3.2-5-6.2V4.2L8 2Z"/></svg>
+          <span id="asset-mode-label">沙箱</span>
+          <span class="hint-dot" aria-hidden="true"></span>
+        </button>
+
+        <button id="btn-open-tab" type="button" class="tool-btn" title="在当前浏览器新标签页打开预览">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5 7.5 8.5"/><path d="M12.5 9v4a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h4"/></svg>
+          <span class="btn-label-hide-sm">新标签</span>
+        </button>
+
+        <button id="btn-send-agent" type="button" class="tool-btn primary-action" title="发给当前 Agent 修改">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M14 2.5 7 9.5"/><path d="M14 2.5 9.5 14l-2.5-4.5L2.5 7 14 2.5Z"/></svg>
+          <span class="btn-label-hide-sm">发给 Agent</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="file-picker" popover="auto" class="file-popover" aria-label="工作区 HTML 文件列表">
+      <div class="popover-search-wrap">
+        <input id="file-search" type="search" class="popover-search" placeholder="按文件名或相对路径过滤…" autocomplete="off" aria-label="过滤 HTML 文件">
+        <div class="ws-row">
+          <input id="ws-input" type="text" class="popover-search" placeholder="添加工作区路径（如 D:\work\project）" autocomplete="off" aria-label="工作区文件夹路径">
+          <button id="ws-add-btn" type="button" class="mini-btn" style="height:28px;">扫描</button>
+        </div>
+      </div>
+      <div id="file-list" class="popover-list scroller" role="listbox" aria-label="HTML 文件选项"></div>
+    </div>
+
+    <div id="status-banner" class="status-banner" role="status">
+      <span id="status-banner-text"></span>
+      <button id="status-banner-action" type="button" class="mini-btn" style="display:none;"></button>
+    </div>
+
+    <main id="stage" class="stage" data-mode="preview" data-orientation="horizontal">
+      <section class="pane preview-pane" aria-label="HTML 渲染预览">
+        <iframe
+          id="preview-frame"
+          class="preview-frame"
+          title="HTML 预览内容"
+          sandbox="allow-scripts allow-forms allow-modals allow-popups"
+          allow="clipboard-write"
+        ></iframe>
+      </section>
+
+      <div id="splitter" class="splitter" role="separator" aria-label="调整分屏比例" tabindex="0"></div>
+
+      <section class="pane source-pane" aria-label="只读 HTML 源码">
+        <div class="source-header">
+          <span id="source-meta">0 行 · 0 B</span>
+          <div class="source-header-actions">
+            <button id="btn-find" type="button" class="mini-btn" title="搜索源码 (Ctrl+F)">查找</button>
+            <button id="btn-copy-source" type="button" class="mini-btn" title="复制全部源码">复制源码</button>
+            <button id="btn-export-html" type="button" class="mini-btn" title="导出或在新标签页保存 HTML">导出</button>
+          </div>
+        </div>
+        <div id="find-bar" class="find-bar">
+          <input id="find-input" type="search" class="find-input" placeholder="在源码中查找…" autocomplete="off" aria-label="在源码中查找">
+          <span id="find-count" class="find-count">0 / 0</span>
+          <button id="find-prev" type="button" class="mini-btn" title="上一个 (Shift+Enter)">↑</button>
+          <button id="find-next" type="button" class="mini-btn" title="下一个 (Enter)">↓</button>
+          <button id="find-close" type="button" class="mini-btn" title="关闭 (Esc)">✕</button>
+        </div>
+        <div id="source-scroll" class="source-scroll scroller" tabindex="0"></div>
+      </section>
+
+      <div id="empty-state" class="empty-state">
+        <p id="empty-title" class="empty-title">当前未加载 HTML 文件</p>
+        <p id="empty-desc" class="empty-desc">输入宿主机工作区路径，或让 Agent 调用 preview_html 打开目标文件。</p>
+        <div class="empty-ws-form">
+          <input id="empty-ws-input" type="text" class="popover-search" placeholder="如 D:\Develop\Project\my-app" autocomplete="off">
+          <button id="empty-ws-btn" type="button" class="dialog-btn primary">扫描</button>
+        </div>
+        <button id="empty-refresh" type="button" class="dialog-btn">重新扫描工作区</button>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="agent-dialog" closedby="any" aria-labelledby="agent-dialog-title">
+    <form method="dialog" class="dialog-form" id="agent-form">
+      <h1 id="agent-dialog-title" class="dialog-title">发给 Agent 修改此 HTML</h1>
+      <div id="agent-dialog-file" class="dialog-file">未选中文件</div>
+      <textarea
+        id="agent-prompt"
+        class="dialog-textarea"
+        placeholder="输入修改要求，例如：优化移动端表格对齐并补充一键导出按钮…"
+        autofocus
+      ></textarea>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="dialog-btn">取消</button>
+        <button type="submit" value="send" class="dialog-btn primary">发送到对话</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    /* __MCP_APP_BUNDLE__ */
+  </script>
+</body>
+</html>

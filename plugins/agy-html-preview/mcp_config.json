@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "html-preview": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/mcp/server.mjs", "--data-dir", "${PLUGIN_DATA}"],
+      "env": {
+        "PLUGIN_ROOT": "${PLUGIN_ROOT}",
+        "PLUGIN_DATA": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}
