@@ -44,5 +44,5 @@ node --test plugins/agy-html-preview/tests/server.test.mjs plugins/agy-html-prev
 
 | 插件 / 脚本 | 类型 | 版本 | 说明 | 安装 |
 | --- | --- | --- | --- | --- |
-| [`antigravity-topbar-fullscreen`](./browser-plugins/userscripts/antigravity-topbar-fullscreen/README.md) | Userscript | `v3.1.0` | 在顶栏 `⋮` 左侧添加轻巧原生风格全屏/退出切换按钮，兼容 Google Trusted Types CSP | [一键安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-topbar-fullscreen/antigravity-topbar-fullscreen.user.js) |
+| [`antigravity-topbar-fullscreen`](./browser-plugins/userscripts/antigravity-topbar-fullscreen/README.md) | Userscript | `v3.1.1` | 在顶栏 `⋮` 左侧添加轻巧原生风格全屏/退出切换按钮，兼容 Google Trusted Types CSP | [一键安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-topbar-fullscreen/antigravity-topbar-fullscreen.user.js) |
 | [`antigravity-localization-zh`](./browser-plugins/userscripts/antigravity-localization-zh/README.md) | Userscript | `v2.43.1.1` | Antigravity 网页版中文汉化（基于开源 `Antigravity-Chinese-Localization` v2.43.1 MIT 构建） | [一键安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-localization-zh/antigravity-localization-zh.user.js) |

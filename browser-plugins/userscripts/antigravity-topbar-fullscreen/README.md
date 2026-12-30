@@ -1,4 +1,4 @@
-# `antigravity-topbar-fullscreen` (`v3.1.0`)
+# `antigravity-topbar-fullscreen` (`v3.1.1`)
 
 在 Antigravity 网页版（`antigravity.google.com`）顶部栏右上角三个点（`⋮`）左侧添加一个轻巧、原生风格的一键全屏切换按钮，解决移动端浏览器（如安卓 / 鸿蒙出境易中的 Firefox）顶栏占用纵向空间的问题。
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antigravity 顶栏全屏切换按钮
 // @namespace    https://github.com/amazing-fish/agy-plugin
-// @version      3.1.0
+// @version      3.1.1
 // @description  在 Antigravity 网页版顶部栏三个点（⋮）左侧增加轻巧、流畅的原生风格全屏切换按钮（兼容 Google Trusted Types CSP）
 // @author       amazing-fish
 // @license      MIT
@@ -55,10 +55,15 @@
 
   function isDarkTheme() {
     try {
-      const bg = getComputedStyle(document.body).backgroundColor;
-      const m = bg && bg.match(/\d+/g);
-      if (m && m.length >= 3) {
-        return 0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2] < 128;
+      const targets = [document.body, document.documentElement];
+      for (let i = 0; i < targets.length; i++) {
+        const target = targets[i];
+        if (!target) continue;
+        const bg = getComputedStyle(target).backgroundColor;
+        const m = bg && bg.match(/[\d.]+/g);
+        if (m && m.length >= 3 && !(m.length >= 4 && parseFloat(m[3]) === 0)) {
+          return 0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2] < 128;
+        }
       }
     } catch (_) {}
     return !!(
@@ -155,38 +160,48 @@
 
   function toggleFullscreen(btn) {
     if (busy) return;
-    busy = true;
-    setTimeout(() => {
-      busy = false;
-    }, 260);
-
     const currentlyFs = Boolean(getFsEl());
-    setIconState(btn, !currentlyFs);
 
     if (currentlyFs) {
       const exit =
         document.exitFullscreen ||
         document.webkitExitFullscreen ||
         document.mozCancelFullScreen;
-      if (exit) {
-        try {
-          Promise.resolve(exit.call(document)).catch(() => {
-            setIconState(btn, Boolean(getFsEl()));
-          });
-        } catch (_) {
+      if (!exit) {
+        setIconState(btn, Boolean(getFsEl()));
+        return;
+      }
+      busy = true;
+      setTimeout(() => {
+        busy = false;
+      }, 260);
+      setIconState(btn, false);
+      try {
+        Promise.resolve(exit.call(document)).catch(() => {
           setIconState(btn, Boolean(getFsEl()));
-        }
+        });
+      } catch (_) {
+        setIconState(btn, Boolean(getFsEl()));
       }
       return;
     }
 
     const el = document.documentElement;
     const req =
-      el.requestFullscreen ||
-      el.webkitRequestFullscreen ||
-      el.mozRequestFullScreen;
-    if (!req) return;
+      el &&
+      (el.requestFullscreen ||
+        el.webkitRequestFullscreen ||
+        el.mozRequestFullScreen);
+    if (!req) {
+      setIconState(btn, false);
+      return;
+    }
 
+    busy = true;
+    setTimeout(() => {
+      busy = false;
+    }, 260);
+    setIconState(btn, true);
     try {
       Promise.resolve(req.call(el)).catch(() => {
         setIconState(btn, Boolean(getFsEl()));
