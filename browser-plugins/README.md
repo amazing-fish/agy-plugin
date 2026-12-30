@@ -19,4 +19,4 @@ browser-plugins/
 | 名称 | 版本 | 说明 | 一键安装 |
 | --- | --- | --- | --- |
 | [`antigravity-topbar-fullscreen`](./userscripts/antigravity-topbar-fullscreen/README.md) | `v3.1.1` | 在顶栏 `⋮` 左侧添加原生风格全屏/退出切换按钮，兼容 Google Trusted Types | [安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-topbar-fullscreen/antigravity-topbar-fullscreen.user.js) |
-| [`antigravity-localization-zh`](./userscripts/antigravity-localization-zh/README.md) | `v2.43.1.1` | 网页版无损中文汉化（同步上游 `Antigravity-Chinese-Localization` v2.43.1） | [安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-localization-zh/antigravity-localization-zh.user.js) |
+| [`antigravity-localization-zh`](./userscripts/antigravity-localization-zh/README.md) | `v2.43.1.2` | 网页版无损中文汉化（轻量 `@require` 壳，同步上游 v2.43.1） | [安装 `.user.js`](https://raw.githubusercontent.com/amazing-fish/agy-plugin/main/browser-plugins/userscripts/antigravity-localization-zh/antigravity-localization-zh.user.js) |
